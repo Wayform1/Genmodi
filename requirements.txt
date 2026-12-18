@@ -1,0 +1,8 @@
+# Dependencias opcionales para Genmodi
+# La aplicación funciona SIN instalar nada (usa solo biblioteca estándar).
+# Pillow solo se necesita para:
+#   - Mostrar fotos en la interfaz
+#   - Exportar a PNG / PDF
+# Si falta, Genmodi intenta instalarlo automáticamente en ~/.genmodi/libs la primera vez.
+
+pillow>=9.0.0

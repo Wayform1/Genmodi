@@ -1,0 +1,124 @@
+{
+    "contador_id": 7,
+    "contador_fam_id": 3,
+    "contador_medio_id": 1,
+    "familia": {
+        "persona_1": {
+            "nombre": "pape",
+            "apellido1": "",
+            "apellido2": "",
+            "sexo": "Hombre",
+            "estado_civil": "Soltero/a",
+            "conyuges": [],
+            "nacimiento": "1966",
+            "fallecimiento": "",
+            "lugar": "Vigo",
+            "foto": "",
+            "padres": [
+                "persona_3",
+                "persona_2"
+            ]
+        },
+        "persona_2": {
+            "nombre": "manuel",
+            "apellido1": "",
+            "apellido2": "",
+            "sexo": "Hombre",
+            "estado_civil": "Casado/a",
+            "conyuges": [
+                "persona_3"
+            ],
+            "nacimiento": "1931",
+            "fallecimiento": "2000",
+            "lugar": "Cuenca",
+            "foto": "",
+            "padres": []
+        },
+        "persona_3": {
+            "nombre": "saraq",
+            "apellido1": "",
+            "apellido2": "",
+            "sexo": "Mujer",
+            "estado_civil": "Casado/a",
+            "conyuges": [
+                "persona_2"
+            ],
+            "nacimiento": "1940",
+            "fallecimiento": "",
+            "lugar": "Segovia",
+            "foto": "C:/Users/enriq/Pictures/portavasos.jpg",
+            "padres": []
+        },
+        "persona_4": {
+            "nombre": "Rosalinada",
+            "apellido1": "",
+            "apellido2": "",
+            "sexo": "Mujer",
+            "estado_civil": "Casado/a",
+            "conyuges": [
+                "persona_5"
+            ],
+            "nacimiento": "1974",
+            "fallecimiento": "",
+            "lugar": "Vigo",
+            "foto": "",
+            "padres": [
+                "persona_2",
+                "persona_3"
+            ]
+        },
+        "persona_5": {
+            "nombre": "Domingo",
+            "apellido1": "",
+            "apellido2": "",
+            "sexo": "Hombre",
+            "estado_civil": "Casado/a",
+            "conyuges": [
+                "persona_4"
+            ],
+            "nacimiento": "1970",
+            "fallecimiento": "",
+            "lugar": "Vigo",
+            "foto": "",
+            "padres": []
+        },
+        "persona_6": {
+            "nombre": "juana",
+            "apellido1": "",
+            "apellido2": "",
+            "sexo": "Mujer",
+            "estado_civil": "Soltero/a",
+            "conyuges": [],
+            "nacimiento": "1997",
+            "fallecimiento": "",
+            "lugar": "Vigo",
+            "foto": "",
+            "padres": [
+                "persona_5",
+                "persona_4"
+            ]
+        }
+    },
+    "familias_conyugales": {
+        "fam_1": {
+            "padres": [
+                "persona_3",
+                "persona_2"
+            ],
+            "hijos": [
+                "persona_1",
+                "persona_4"
+            ]
+        },
+        "fam_2": {
+            "padres": [
+                "persona_5",
+                "persona_4"
+            ],
+            "hijos": [
+                "persona_6"
+            ]
+        }
+    },
+    "medios": {}
+}

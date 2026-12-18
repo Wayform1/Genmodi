@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyw[cod]
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env/
+
+# Build outputs
+build/
+dist/
+*.spec
+*.pkg
+*.pyz
+*.toc
+
+# Logs
+*.log
+genmodi.log
+
+# OS specific
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# IDE / Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Local libs (instalación automática de Pillow)
+.genmodi/
+.genmodi_pillow
+
+# Datos de usuario (opcional - descomenta si no quieres subir tus árboles)
+# *.json
+# *.genmodi
+# *.bak
+
+# Ejecutables compilados
+*.exe
+*.AppImage

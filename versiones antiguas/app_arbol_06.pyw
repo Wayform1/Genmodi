@@ -1,0 +1,704 @@
+import json
+import os
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+try:
+  import graphviz
+
+  if os.path.exists(r"C:\Program Files\Graphviz\bin"):
+    os.environ["PATH"] += os.pathsep + r"C:\Program Files\Graphviz\bin"
+  elif os.path.exists(r"C:\Program Files (x86)\Graphviz\bin"):
+    os.environ["PATH"] += os.pathsep + r"C:\Program Files (x86)\Graphviz\bin"
+except ImportError:
+  graphviz = None
+
+
+class GrampsGenealogiaApp:
+
+  def __init__(self, root):
+    self.root = root
+    self.root.title("Árbol Genealógico - Estilo Gramps Profesional")
+    self.root.state("zoomed")
+    self.root.config(bg="#f8f9fa")
+
+    self.familia = {}
+    self.contador_id = 1
+
+    # --- ESTILOS GLOBALES ---
+    estilo = ttk.Style()
+    estilo.theme_use("clam")
+    estilo.configure(
+        "TButton", font=("Segoe UI", 9), padding=5, background="#e9ecef"
+    )
+    estilo.configure("TLabel", background="#f8f9fa", font=("Segoe UI", 9))
+    estilo.configure(
+        "Heading.TLabel",
+        font=("Segoe UI", 11, "bold"),
+        foreground="#212529",
+        background="#f8f9fa",
+    )
+
+    # --- MENÚ SUPERIOR ---
+    menu_barra = tk.Menu(root)
+    root.config(menu=menu_barra)
+
+    menu_archivo = tk.Menu(menu_barra, tearoff=0)
+    menu_barra.add_cascade(label="Archivo", menu=menu_archivo)
+    menu_archivo.add_command(
+        label="💾 Guardar Proyecto...", command=self.guardar_archivo
+    )
+    menu_archivo.add_command(
+        label="📂 Cargar Proyecto...", command=self.cargar_archivo
+    )
+    menu_archivo.add_separator()
+    menu_archivo.add_command(label="Salir", command=root.quit)
+
+    menu_editar = tk.Menu(menu_barra, tearoff=0)
+    menu_barra.add_cascade(label="Editar", menu=menu_editar)
+    menu_editar.add_command(
+        label="➕ Añadir Persona", command=self.abrir_dialogo_persona
+    )
+    menu_editar.add_command(
+        label="✏️ Editar Seleccionado", command=self.editar_seleccionado
+    )
+    menu_editar.add_command(
+        label="🗑️ Eliminar Seleccionado", command=self.eliminar_familiar
+    )
+
+    menu_herramientas = tk.Menu(menu_barra, tearoff=0)
+    menu_barra.add_cascade(label="Herramientas", menu=menu_herramientas)
+    menu_herramientas.add_command(
+        label="🌳 Generar Árbol Gráfico (Graphviz)",
+        command=self.generar_arbol_grafico,
+    )
+
+    # --- CONTENEDOR PRINCIPAL (PANEL DIVIDIDO) ---
+    self.paned_main = ttk.PanedWindow(root, orient="horizontal")
+    self.paned_main.pack(fill="both", expand=True, padx=5, pady=5)
+
+    # 1. BARRA LATERAL IZQUIERDA (Navegación estilo Gramps)
+    self.frame_sidebar = tk.Frame(self.paned_main, bg="#212529", width=160)
+    self.paned_main.add(self.frame_sidebar, weight=0)
+
+    lbl_side_titulo = tk.Label(
+        self.frame_sidebar,
+        text="Vistas",
+        bg="#212529",
+        fg="#adb5bd",
+        font=("Segoe UI", 10, "bold"),
+    )
+    lbl_side_titulo.pack(anchor="w", padx=10, pady=(10, 5))
+
+    vistas = [
+        ("👤 Personas", self.vista_personas),
+        ("🌳 Relaciones", self.vista_no_disponible),
+        ("👨‍👩‍👧 Familias", self.vista_no_disponible),
+        ("📊 Gráficos", self.generar_arbol_grafico),
+        ("📍 Lugares", self.vista_no_disponible),
+        ("📁 Medios / Fotos", self.vista_no_disponible),
+    ]
+
+    for texto, comando in vistas:
+      btn = tk.Button(
+          self.frame_sidebar,
+          text=texto,
+          anchor="w",
+          bg="#212529",
+          fg="#f8f9fa",
+          activebackground="#343a40",
+          activeforeground="#ffffff",
+          bd=0,
+          font=("Segoe UI", 9),
+          padx=10,
+          pady=8,
+          command=comando,
+          cursor="hand2",
+      )
+      btn.pack(fill="x", pady=1)
+
+    # 2. PANEL DERECHO PRINCIPAL (Tabla superior + Pestañas inferiores)
+    self.frame_derecho = ttk.Frame(self.paned_main)
+    self.paned_main.add(self.frame_derecho, weight=4)
+
+    # PanedWindow vertical para separar Tabla y Pestañas de detalle
+    self.paned_vertical = ttk.PanedWindow(
+        self.frame_derecho, orient="vertical"
+    )
+    self.paned_vertical.pack(fill="both", expand=True)
+
+    # --- ZONA SUPERIOR: TABLA DE PERSONAS ---
+    frame_tabla_contenedor = ttk.Frame(self.paned_vertical)
+    self.paned_vertical.add(frame_tabla_contenedor, weight=3)
+
+    # Barra de botones rápida superior
+    frame_toolbar = ttk.Frame(frame_tabla_contenedor)
+    frame_toolbar.pack(fill="x", padx=2, pady=2)
+
+    btn_add = tk.Button(
+        frame_toolbar,
+        text="➕ Añadir",
+        bg="#198754",
+        fg="white",
+        font=("Segoe UI", 8, "bold"),
+        relief="flat",
+        padx=8,
+        command=self.abrir_dialogo_persona,
+        cursor="hand2",
+    )
+    btn_add.pack(side="left", padx=2)
+
+    btn_edit = tk.Button(
+        frame_toolbar,
+        text="✏️ Editar",
+        bg="#ffc107",
+        fg="black",
+        font=("Segoe UI", 8, "bold"),
+        relief="flat",
+        padx=8,
+        command=self.editar_seleccionado,
+        cursor="hand2",
+    )
+    btn_edit.pack(side="left", padx=2)
+
+    btn_del = tk.Button(
+        frame_toolbar,
+        text="🗑️ Eliminar",
+        bg="#dc3545",
+        fg="white",
+        font=("Segoe UI", 8, "bold"),
+        relief="flat",
+        padx=8,
+        command=self.eliminar_familiar,
+        cursor="hand2",
+    )
+    btn_del.pack(side="left", padx=2)
+
+    # Tabla Treeview
+    columnas = (
+        "nombre",
+        "sexo",
+        "padre",
+        "madre",
+        "nacimiento",
+        "fallecimiento",
+        "foto",
+    )
+    self.tree_familia = ttk.Treeview(
+        frame_tabla_contenedor, columns=columnas, show="headings", height=10
+    )
+
+    self.tree_familia.heading("nombre", text="Nombre y Apellidos")
+    self.tree_familia.heading("sexo", text="Sexo")
+    self.tree_familia.heading("padre", text="Padre")
+    self.tree_familia.heading("madre", text="Madre")
+    self.tree_familia.heading("nacimiento", text="Nacimiento")
+    self.tree_familia.heading("fallecimiento", text="Fallecimiento")
+    self.tree_familia.heading("foto", text="Foto")
+
+    self.tree_familia.column("nombre", width=200, anchor="w")
+    self.tree_familia.column("sexo", width=80, anchor="center")
+    self.tree_familia.column("padre", width=150, anchor="w")
+    self.tree_familia.column("madre", width=150, anchor="w")
+    self.tree_familia.column("nacimiento", width=80, anchor="center")
+    self.tree_familia.column("fallecimiento", width=80, anchor="center")
+    self.tree_familia.column("foto", width=50, anchor="center")
+
+    self.tree_familia.pack(
+        side="left", fill="both", expand=True, padx=2, pady=2
+    )
+    self.tree_familia.bind(
+        "<<TreeviewSelect>>", lambda e: self.actualizar_pestanas_inferiores()
+    )
+
+    scroll_t = ttk.Scrollbar(
+        frame_tabla_contenedor,
+        orient="vertical",
+        command=self.tree_familia.yview,
+    )
+    scroll_t.pack(side="right", fill="y")
+    self.tree_familia.config(yscrollcommand=scroll_t.set)
+
+    # --- ZONA INFERIOR: PESTAÑAS DE DETALLE (NOTEBOOK) ---
+    self.notebook_inferior = ttk.Notebook(self.paned_vertical)
+    self.paned_vertical.add(self.notebook_inferior, weight=2)
+
+    # Pestaña 1: Detalles
+    self.tab_detalles = ttk.Frame(self.notebook_inferior)
+    self.notebook_inferior.add(self.tab_detalles, text="  Detalles  ")
+
+    self.frame_det_layout = ttk.Frame(self.tab_detalles, padding=10)
+    self.frame_det_layout.pack(fill="both", expand=True)
+
+    self.lbl_foto_preview = tk.Label(
+        self.frame_det_layout,
+        text="Sin\nImagen",
+        bg="#ced4da",
+        fg="#495057",
+        font=("Segoe UI", 9, "bold"),
+        width=14,
+        height=6,
+        relief="groove",
+    )
+    self.lbl_foto_preview.pack(
+        side="left", padx=(0, 15), pady=5, anchor="n"
+    )
+
+    self.lbl_info_detalle = ttk.Label(
+        self.frame_det_layout,
+        text=(
+            "Selecciona un registro en la tabla superior para ver su ficha"
+            " detallada."
+        ),
+        font=("Segoe UI", 10),
+    )
+    self.lbl_info_detalle.pack(side="left", fill="both", expand=True, anchor="n")
+
+    # Pestaña 2: Galería
+    self.tab_galeria = ttk.Frame(self.notebook_inferior)
+    self.notebook_inferior.add(self.tab_galeria, text="  Galería  ")
+    self.lbl_galeria_info = ttk.Label(
+        self.tab_galeria,
+        text=(
+            "Archivos multimedia asociados a la persona seleccionada aparecerán"
+            " aquí."
+        ),
+        padding=15,
+    )
+    self.lbl_galeria_info.pack(anchor="nw")
+
+    # Pestaña 3: Eventos
+    self.tab_eventos = ttk.Frame(self.notebook_inferior)
+    self.notebook_inferior.add(self.tab_eventos, text="  Eventos  ")
+    self.lbl_eventos_info = ttk.Label(
+        self.tab_eventos,
+        text=(
+            "Historial de eventos vitales (Bautizo, Matrimonio, Residencia,"
+            " etc.)."
+        ),
+        padding=15,
+    )
+    self.lbl_eventos_info.pack(anchor="nw")
+
+    # Pestaña 4: Hijos / Descendencia
+    self.tab_hijos = ttk.Frame(self.notebook_inferior)
+    self.notebook_inferior.add(self.tab_hijos, text="  Hijos  ")
+    self.lbl_hijos_info = ttk.Label(
+        self.tab_hijos, text="Relaciones filiales registradas.", padding=15
+    )
+    self.lbl_hijos_info.pack(anchor="nw")
+
+  def obtener_nombre_completo(self, datos):
+    partes = [
+        datos.get("nombre", ""),
+        datos.get("apellido1", ""),
+        datos.get("apellido2", ""),
+    ]
+    return " ".join([p.strip() for p in partes if p and p.strip()])
+
+  def vista_personas(self):
+    messagebox.showinfo("Vista", "Ya te encuentras en la vista de Personas.")
+
+  def vista_no_disponible(self):
+    messagebox.showinfo(
+        "Gramps Estilo",
+        "Esta sección complementaria estará disponible en futuras"
+        " ampliaciones.",
+    )
+
+  def actualizar_lista_visual(self):
+    for item in self.tree_familia.get_children():
+      self.tree_familia.delete(item)
+
+    for id_p, datos in self.familia.items():
+      padre_nombre = ""
+      madre_nombre = ""
+
+      for p_id in datos["padres"]:
+        if p_id in self.familia:
+          p_datos = self.familia[p_id]
+          p_comp = self.obtener_nombre_completo(p_datos)
+          if p_datos["sexo"] == "Hombre":
+            padre_nombre = p_comp
+          elif p_datos["sexo"] == "Mujer":
+            madre_nombre = p_comp
+
+      tiene_foto = (
+          "Sí" if datos.get("foto") and os.path.exists(datos["foto"]) else "No"
+      )
+      nombre_completo = self.obtener_nombre_completo(datos)
+
+      self.tree_familia.insert(
+          "",
+          tk.END,
+          iid=id_p,
+          values=(
+              nombre_completo,
+              datos["sexo"],
+              padre_nombre,
+              madre_nombre,
+              datos["nacimiento"],
+              datos["fallecimiento"],
+              tiene_foto,
+          ),
+      )
+
+  def actualizar_pestanas_inferiores(self):
+    seleccion = self.tree_familia.selection()
+    if not seleccion:
+      return
+    id_persona = seleccion[0]
+    datos = self.familia[id_persona]
+
+    nombre_completo = self.obtener_nombre_completo(datos)
+    sexo = datos.get("sexo", "")
+    nac = datos.get("nacimiento", "Desconocido")
+    fall = datos.get("fallecimiento", "Desconocido")
+    lugar = datos.get("lugar", "No especificado")
+
+    padres_nombres = []
+    for p_id in datos["padres"]:
+      if p_id in self.familia:
+        padres_nombres.append(
+            self.obtener_nombre_completo(self.familia[p_id])
+        )
+    str_padres = (
+        ", ".join(padres_nombres) if padres_nombres else "No registrados"
+    )
+
+    texto_ficha = (
+        f"👤  Ficha de: {nombre_completo}\n"
+        f"⚥   Sexo: {sexo}\n"
+        f"📅  Nacimiento: {nac}  |  Fallecimiento: {fall}\n"
+        f"📍  Lugar de Nacimiento: {lugar}\n"
+        f"👥  Progenitores: {str_padres}"
+    )
+    self.lbl_info_detalle.config(text=texto_ficha)
+
+    if datos.get("foto") and os.path.exists(datos["foto"]):
+      self.lbl_foto_preview.config(text="[Foto\nCargada]", bg="#d1e7dd")
+    else:
+      self.lbl_foto_preview.config(text="Sin\nImagen", bg="#ced4da")
+
+  def abrir_dialogo_persona(self, persona_id=None):
+    # Ventana modal emergente estilo formulario de edición/creación
+    top = tk.Toplevel(self.root)
+    top.title(
+        "Editar Persona" if persona_id else "Añadir Nueva Persona a la Base"
+    )
+    top.geometry("480px", "520px")
+    top.config(bg="#f8f9fa")
+    top.grab_set()
+
+    datos_actuales = self.familia.get(persona_id, {}) if persona_id else {}
+
+    ttk.Label(
+        top,
+        text=(
+            "Modificar Datos Biográficos"
+            if persona_id
+            else "Registrar Nueva Persona"
+        ),
+        style="Heading.TLabel",
+    ).pack(pady=10)
+
+    frame_form = ttk.Frame(top, padding=15)
+    frame_form.pack(fill="both", expand=True)
+
+    ttk.Label(frame_form, text="Nombre:").pack(anchor="w")
+    txt_nombre = ttk.Entry(frame_form, font=("Segoe UI", 9))
+    txt_nombre.pack(fill="x", pady=(0, 5))
+    txt_nombre.insert(0, datos_actuales.get("nombre", ""))
+
+    ttk.Label(frame_form, text="Primer Apellido:").pack(anchor="w")
+    txt_ap1 = ttk.Entry(frame_form, font=("Segoe UI", 9))
+    txt_ap1.pack(fill="x", pady=(0, 5))
+    txt_ap1.insert(0, datos_actuales.get("apellido1", ""))
+
+    ttk.Label(frame_form, text="Segundo Apellido:").pack(anchor="w")
+    txt_ap2 = ttk.Entry(frame_form, font=("Segoe UI", 9))
+    txt_ap2.pack(fill="x", pady=(0, 5))
+    txt_ap2.insert(0, datos_actuales.get("apellido2", ""))
+
+    ttk.Label(frame_form, text="Sexo:").pack(anchor="w")
+    combo_sexo = ttk.Combobox(
+        frame_form, values=["Hombre", "Mujer"], state="readonly"
+    )
+    combo_sexo.pack(fill="x", pady=(0, 5))
+    combo_sexo.set(datos_actuales.get("sexo", "Hombre"))
+
+    f_anos = ttk.Frame(frame_form)
+    f_anos.pack(fill="x", pady=(0, 5))
+
+    f_n = ttk.Frame(f_anos)
+    f_n.pack(side="left", fill="x", expand=True, padx=(0, 5))
+    ttk.Label(f_n, text="Año Nacimiento:").pack(anchor="w")
+    txt_nac = ttk.Entry(f_n)
+    txt_nac.pack(fill="x")
+    txt_nac.insert(0, datos_actuales.get("nacimiento", ""))
+
+    f_f = ttk.Frame(f_anos)
+    f_f.pack(side="right", fill="x", expand=True, padx=(5, 0))
+    ttk.Label(f_f, text="Año Fallecimiento:").pack(anchor="w")
+    txt_fal = ttk.Entry(f_f)
+    txt_fal.pack(fill="x")
+    txt_fal.insert(0, datos_actuales.get("fallecimiento", ""))
+
+    ttk.Label(frame_form, text="Lugar de Nacimiento:").pack(anchor="w")
+    txt_lugar = ttk.Entry(frame_form)
+    txt_lugar.pack(fill="x", pady=(0, 5))
+    txt_lugar.insert(0, datos_actuales.get("lugar", ""))
+
+    # Selección de foto
+    ruta_foto_var = tk.StringVar(value=datos_actuales.get("foto", ""))
+    ttk.Label(frame_form, text="Fotografía:").pack(anchor="w")
+    f_foto = ttk.Frame(frame_form)
+    f_foto.pack(fill="x", pady=(0, 5))
+
+    lbl_f_path = ttk.Label(
+        f_foto,
+        text=(
+            os.path.basename(ruta_foto_var.get())
+            if ruta_foto_var.get()
+            else "Ninguna"
+        ),
+        foreground="#6c757d",
+    )
+    lbl_f_path.pack(side="left", fill="x", expand=True)
+
+    def buscar_foto():
+      archivo = filedialog.askopenfilename(
+          title="Seleccionar Foto",
+          filetypes=[("Imágenes", "*.png *.jpg *.jpeg *.gif")],
+      )
+      if archivo:
+        ruta_foto_var.set(archivo)
+        lbl_f_path.config(
+            text=os.path.basename(archivo), foreground="#198754"
+        )
+
+    tk.Button(
+        f_foto,
+        text="📁 Explorar...",
+        command=buscar_foto,
+        font=("Segoe UI", 8),
+    ).pack(side="right")
+
+    # Progenitores Comboboxes
+    nombres_disponibles = ["(Ninguno)"] + [
+        self.obtener_nombre_completo(d)
+        for pid, d in self.familia.items()
+        if pid != persona_id
+    ]
+
+    ttk.Label(frame_form, text="Primer Progenitor:").pack(anchor="w")
+    combo_p1 = ttk.Combobox(
+        frame_form, values=nombres_disponibles, state="readonly"
+    )
+    combo_p1.pack(fill="x", pady=(0, 5))
+    combo_p1.set("(Ninguno)")
+
+    ttk.Label(frame_form, text="Segundo Progenitor:").pack(anchor="w")
+    combo_p2 = ttk.Combobox(
+        frame_form, values=nombres_disponibles, state="readonly"
+    )
+    combo_p2.pack(fill="x", pady=(0, 10))
+    combo_p2.set("(Ninguno)")
+
+    # Preseleccionar padres si ya los tiene
+    if persona_id and datos_actuales.get("padres"):
+      p_list = datos_actuales["padres"]
+      if len(p_list) > 0 and p_list[0] in self.familia:
+        combo_p1.set(self.obtener_nombre_completo(self.familia[p_list[0]]))
+      if len(p_list) > 1 and p_list[1] in self.familia:
+        combo_p2.set(self.obtener_nombre_completo(self.familia[p_list[1]]))
+
+    def guardar_datos():
+      nombre = txt_nombre.get().strip()
+      if not nombre:
+        messagebox.showwarning(
+            "Aviso", "El campo Nombre es obligatorio.", parent=top
+        )
+        return
+
+      padres_ids = []
+      p1_nom = combo_p1.get()
+      p2_nom = combo_p2.get()
+      for pid, d in self.familia.items():
+        comp = self.obtener_nombre_completo(d)
+        if (comp == p1_nom or comp == p2_nom) and pid != persona_id:
+          padres_ids.append(pid)
+
+      info = {
+          "nombre": nombre,
+          "apellido1": txt_ap1.get().strip(),
+          "apellido2": txt_ap2.get().strip(),
+          "sexo": combo_sexo.get(),
+          "nacimiento": txt_nac.get().strip(),
+          "fallecimiento": txt_fal.get().strip(),
+          "lugar": txt_lugar.get().strip(),
+          "foto": ruta_foto_var.get(),
+          "padres": list(set(padres_ids)),
+      }
+
+      if persona_id:
+        self.familia[persona_id] = info
+      else:
+        pid = f"persona_{self.contador_id}"
+        self.contador_id += 1
+        self.familia[pid] = info
+
+      self.actualizar_lista_visual()
+      top.destroy()
+      messagebox.showinfo(
+          "Éxito", "Registro guardado correctamente.", parent=self.root
+      )
+
+    tk.Button(
+        frame_form,
+        text="💾 Guardar Cambios",
+        bg="#0d6efd",
+        fg="white",
+        font=("Segoe UI", 9, "bold"),
+        relief="flat",
+        command=guardar_datos,
+        cursor="hand2",
+    ).pack(fill="x", pady=5)
+
+  def editar_seleccionado(self):
+    seleccion = self.tree_familia.selection()
+    if not seleccion:
+      messagebox.showwarning(
+          "Selección vacía",
+          "Por favor, selecciona una persona de la tabla para editar.",
+      )
+      return
+    self.abrir_dialogo_persona(seleccion[0])
+
+  def eliminar_familiar(self):
+    seleccion = self.tree_familia.selection()
+    if not seleccion:
+      messagebox.showwarning(
+          "Selección vacía",
+          "Por favor, selecciona una persona de la tabla para eliminar.",
+      )
+      return
+
+    id_a_borrar = seleccion[0]
+    dependientes = [
+        self.obtener_nombre_completo(d)
+        for d in self.familia.values()
+        if id_a_borrar in d["padres"]
+    ]
+    if dependientes:
+      messagebox.showerror(
+          "Imposible eliminar",
+          f"No se puede eliminar a esta persona porque figura como progenitor"
+          f" de: {', '.join(dependientes)}.",
+      )
+      return
+
+    if messagebox.yesno(
+        "Confirmar",
+        "¿Estás seguro de eliminar este registro familiar?",
+        parent=self.root,
+    ):
+      del self.familia[id_a_borrar]
+      self.actualizar_lista_visual()
+      self.lbl_info_detalle.config(text="Registro eliminado.")
+
+  def guardar_archivo(self):
+    if not self.familia:
+      messagebox.showwarning("Vacío", "No hay registros familiares para guardar.")
+      return
+
+    archivo = filedialog.asksaveasfilename(
+        defaultextension=".json",
+        filetypes=[("Archivo JSON", "*.json")],
+        title="Guardar Proyecto",
+    )
+    if archivo:
+      try:
+        data = {"contador_id": self.contador_id, "familia": self.familia}
+        with open(archivo, "w", encoding="utf-8") as f:
+          json.dump(data, f, ensure_ascii=False, indent=4)
+        messagebox.showinfo("Éxito", "Proyecto guardado con éxito.")
+      except Exception as e:
+        messagebox.showerror("Error", f"No se pudo guardar: {e}")
+
+  def cargar_archivo(self):
+    archivo = filedialog.askopenfilename(
+        filetypes=[("Archivo JSON", "*.json")], title="Cargar Proyecto"
+    )
+    if archivo:
+      try:
+        with open(archivo, "r", encoding="utf-8") as f:
+          contenido = json.load(f)
+          self.contador_id = contenido.get("contador_id", 1)
+          self.familia = contenido.get("familia", {})
+        self.actualizar_lista_visual()
+        messagebox.showinfo("Éxito", "Proyecto cargado con éxito.")
+      except Exception as e:
+        messagebox.showerror("Error", f"No se pudo cargar: {e}")
+
+  def generar_arbol_grafico(self):
+    if not self.familia:
+      messagebox.showwarning(
+          "Árbol vacío", "Añade al menos una persona para generar el gráfico."
+      )
+      return
+
+    if graphviz is None:
+      messagebox.showerror(
+          "Graphviz requerido",
+          "La librería 'graphviz' no está disponible o instalada en el"
+          " sistema.",
+      )
+      return
+
+    try:
+      dot = graphviz.Digraph(comment="Árbol Genealógico", format="png")
+      dot.attr(rankdir="TB", size="12,12")
+
+      for id_p, datos in self.familia.items():
+        color_fondo = "#e3f2fd" if datos["sexo"] == "Hombre" else "#fce4ec"
+        color_borde = "#90caf9" if datos["sexo"] == "Hombre" else "#f48fb1"
+        nombre_c = self.obtener_nombre_completo(datos)
+        etiqueta = (
+            f"{nombre_c}\n({datos.get('nacimiento', '??')} -"
+            f" {datos.get('fallecimiento', '')})"
+        )
+
+        kwargs = {
+            "shape": "box",
+            "style": "rounded,filled",
+            "fillcolor": color_fondo,
+            "color": color_borde,
+            "fontname": "Segoe UI",
+            "fontsize": "10",
+        }
+        if datos.get("foto") and os.path.exists(datos["foto"]):
+          kwargs["image"] = datos["foto"]
+          kwargs["labelloc"] = "b"
+
+        dot.node(id_p, etiqueta, **kwargs)
+
+      for id_p, datos in self.familia.items():
+        for padre_id in datos["padres"]:
+          dot.edge(padre_id, id_p, color="#6c757d", penwidth="1.5")
+
+      escritorio = os.path.join(os.path.expanduser("~"), "Desktop")
+      nombre_archivo = os.path.join(escritorio, "arbol_genealogico_gramps")
+      dot.render(nombre_archivo, view=True)
+      messagebox.showinfo(
+          "Generado",
+          "¡Árbol gráfico generado con éxito y abierto en tu Escritorio!",
+      )
+    except Exception as e:
+      messagebox.showerror("Error", f"No se pudo compilar el gráfico: {e}")
+
+
+if __name__ == "__main__":
+  root = tk.Tk()
+  app = GrampsGenealogiaApp(root)
+  root.mainloop()

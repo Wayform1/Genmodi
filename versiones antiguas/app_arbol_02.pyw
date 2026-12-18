@@ -1,0 +1,606 @@
+import json
+import os
+import time
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+try:
+  import graphviz
+except ImportError:
+  graphviz = None
+
+
+class ArbolGenealogicoApp:
+
+  def __init__(self, root):
+    self.root = root
+    self.root.title("Generador de Árbol Genealógico Profesional")
+    self.root.state("zoomed")
+    self.root.config(bg="#f4f6f9")
+
+    self.familia = {}
+    self.contador_id = 1
+    self.id_en_edicion = None
+
+    # --- ESTILOS GLOBALES ---
+    estilo = ttk.Style()
+    estilo.theme_use("clam")
+    estilo.configure(
+        "TButton", font=("Arial", 10), padding=5, background="#e1e4e8"
+    )
+    estilo.configure("TLabel", background="#f4f6f9", font=("Arial", 10))
+    estilo.configure(
+        "Labelframe", background="#f4f6f9", font=("Arial", 11, "bold")
+    )
+    estilo.configure("Labelframe.Label", background="#f4f6f9", foreground="#1a73e8")
+
+    # --- MENÚ SUPERIOR ---
+    menu_barra = tk.Menu(root)
+    root.config(menu=menu_barra)
+
+    menu_archivo = tk.Menu(menu_barra, tearoff=0)
+    menu_barra.add_cascade(label="Archivo", menu=menu_archivo)
+    menu_archivo.add_command(
+        label="💾 Guardar familia...", command=self.guardar_archivo
+    )
+    menu_archivo.add_command(
+        label="📂 Cargar familia...", command=self.cargar_archivo
+    )
+    menu_archivo.add_separator()
+    menu_archivo.add_command(label="Salir", command=root.quit)
+
+    # --- TÍTULO ---
+    titulo = tk.Label(
+        root,
+        text="Gestor de Árbol Genealógico Familiar",
+        font=("Arial", 16, "bold"),
+        bg="#f4f6f9",
+        fg="#2c3e50",
+    )
+    titulo.pack(pady=10)
+
+    # --- MARCO PRINCIPAL DE ENTRADA (2 Columnas) ---
+    marco_entrada = ttk.LabelFrame(
+        root, text=" Datos del Familiar ", padding=15
+    )
+    marco_entrada.pack(fill="x", padx=20, pady=5)
+
+    # Columna Izquierda
+    frame_izq = ttk.Frame(marco_entrada)
+    frame_izq.pack(side="left", fill="both", expand=True, padx=10)
+
+    ttk.Label(frame_izq, text="Nombre y Apellidos:").pack(
+        anchor="w", pady=(0, 2)
+    )
+    self.txt_nombre = ttk.Entry(frame_izq, font=("Arial", 10))
+    self.txt_nombre.pack(fill="x", pady=(0, 8))
+
+    ttk.Label(frame_izq, text="Sexo:").pack(anchor="w", pady=(0, 2))
+    self.combo_sexo = ttk.Combobox(
+        frame_izq,
+        values=["Hombre", "Mujer"],
+        state="readonly",
+        font=("Arial", 10),
+    )
+    self.combo_sexo.pack(fill="x", pady=(0, 8))
+    self.combo_sexo.set("Hombre")
+
+    ttk.Label(frame_izq, text="Lugar de Nacimiento:").pack(
+        anchor="w", pady=(0, 2)
+    )
+    self.txt_lugar = ttk.Entry(frame_izq, font=("Arial", 10))
+    self.txt_lugar.pack(fill="x", pady=(0, 8))
+
+    # Columna Derecha
+    frame_der = ttk.Frame(marco_entrada)
+    frame_der.pack(side="right", fill="both", expand=True, padx=10)
+
+    frame_anos = ttk.Frame(frame_der)
+    frame_anos.pack(fill="x", pady=(0, 8))
+
+    f_nac = ttk.Frame(frame_anos)
+    f_nac.pack(side="left", fill="x", expand=True, padx=(0, 5))
+    ttk.Label(f_nac, text="Año Nacimiento:").pack(anchor="w", pady=(0, 2))
+    self.txt_nacimiento = ttk.Entry(f_nac, font=("Arial", 10))
+    self.txt_nacimiento.pack(fill="x")
+
+    f_fal = ttk.Frame(frame_anos)
+    f_fal.pack(side="right", fill="x", expand=True, padx=(5, 0))
+    ttk.Label(f_fal, text="Año Fallecimiento:").pack(anchor="w", pady=(0, 2))
+    self.txt_fallecimiento = ttk.Entry(f_fal, font=("Arial", 10))
+    self.txt_fallecimiento.pack(fill="x")
+
+    ttk.Label(frame_der, text="Fotografía (Opcional):").pack(
+        anchor="w", pady=(0, 2)
+    )
+    frame_foto = ttk.Frame(frame_der)
+    frame_foto.pack(fill="x", pady=(0, 8))
+
+    self.lbl_ruta_foto = ttk.Label(
+        frame_foto, text="Ninguna foto seleccionada", foreground="#7f8c8d"
+    )
+    self.lbl_ruta_foto.pack(side="left", fill="x", expand=True)
+
+    btn_foto = tk.Button(
+        frame_foto,
+        text="📁 Buscar...",
+        font=("Arial", 9),
+        command=self.seleccionar_foto,
+        cursor="hand2",
+    )
+    btn_foto.pack(side="right", padx=(5, 0))
+    self.ruta_foto_actual = ""
+
+    frame_padres = ttk.Frame(marco_entrada)
+    frame_padres.pack(fill="x", padx=10, pady=(5, 0))
+
+    f_p1 = ttk.Frame(frame_padres)
+    f_p1.pack(side="left", fill="x", expand=True, padx=(0, 5))
+    ttk.Label(f_p1, text="Primer Progenitor:").pack(anchor="w", pady=(0, 2))
+    self.combo_padre1 = ttk.Combobox(
+        f_p1, state="disabled", font=("Arial", 10)
+    )
+    self.combo_padre1.pack(fill="x")
+
+    f_p2 = ttk.Frame(frame_padres)
+    f_p2.pack(side="right", fill="x", expand=True, padx=(5, 0))
+    ttk.Label(f_p2, text="Segundo Progenitor:").pack(anchor="w", pady=(0, 2))
+    self.combo_padre2 = ttk.Combobox(
+        f_p2, state="disabled", font=("Arial", 10)
+    )
+    self.combo_padre2.pack(fill="x")
+
+    self.btn_guardar_familiar = tk.Button(
+        root,
+        text="➕ Añadir Familiar a la Lista",
+        bg="#27ae60",
+        fg="white",
+        font=("Arial", 10, "bold"),
+        relief="flat",
+        padx=15,
+        pady=8,
+        cursor="hand2",
+        command=self.guardar_o_actualizar_familiar,
+    )
+    self.btn_guardar_familiar.pack(pady=8)
+
+    # --- MARCO DE LISTA DE FAMILIARES ---
+    marco_lista = ttk.LabelFrame(
+        root,
+        text=(
+            " Familiares Registrados (Haz doble clic para editar o seleccionar"
+            " abajo) "
+        ),
+        padding=10,
+    )
+    marco_lista.pack(fill="both", expand=True, padx=20, pady=5)
+
+    self.listbox_familia = tk.Listbox(
+        marco_lista, font=("Arial", 9), height=8, selectmode=tk.SINGLE
+    )
+    self.listbox_familia.pack(side="left", fill="both", expand=True)
+    self.listbox_familia.bind(
+        "<Double-1>", lambda event: self.cargar_en_formulario()
+    )
+
+    scrollbar = ttk.Scrollbar(
+        marco_lista,
+        orient="vertical",
+        command=self.listbox_familia.yview,
+    )
+    scrollbar.pack(side="right", fill="y")
+    self.listbox_familia.config(yscrollcommand=scrollbar.set)
+
+    # --- BOTONES INFERIORES DE ACCIÓN ---
+    marco_botones = tk.Frame(root, bg="#f4f6f9")
+    marco_botones.pack(fill="x", padx=20, pady=12)
+
+    btn_editar = tk.Button(
+        marco_botones,
+        text="✏️ Cargar para Editar",
+        bg="#f39c12",
+        fg="white",
+        font=("Arial", 9, "bold"),
+        relief="flat",
+        padx=10,
+        pady=6,
+        cursor="hand2",
+        command=self.cargar_en_formulario,
+    )
+    btn_editar.pack(side="left")
+
+    btn_eliminar = tk.Button(
+        marco_botones,
+        text="🗑️ Eliminar",
+        bg="#c0392b",
+        fg="white",
+        font=("Arial", 9, "bold"),
+        relief="flat",
+        padx=10,
+        pady=6,
+        cursor="hand2",
+        command=self.eliminar_familiar,
+    )
+    btn_eliminar.pack(side="left", padx=8)
+
+    btn_guardar_archivo = tk.Button(
+        marco_botones,
+        text="💾 Guardar Proyecto",
+        bg="#2980b9",
+        fg="white",
+        font=("Arial", 9, "bold"),
+        relief="flat",
+        padx=10,
+        pady=6,
+        cursor="hand2",
+        command=self.guardar_archivo,
+    )
+    btn_guardar_archivo.pack(side="left")
+
+    btn_cargar_archivo = tk.Button(
+        marco_botones,
+        text="📂 Cargar Proyecto",
+        bg="#8e44ad",
+        fg="white",
+        font=("Arial", 9, "bold"),
+        relief="flat",
+        padx=10,
+        pady=6,
+        cursor="hand2",
+        command=self.cargar_archivo,
+    )
+    btn_cargar_archivo.pack(side="left", padx=8)
+
+    btn_generar = tk.Button(
+        marco_botones,
+        text="🌳 Generar Árbol Gráfico",
+        bg="#27ae60",
+        fg="white",
+        font=("Arial", 10, "bold"),
+        relief="flat",
+        padx=15,
+        pady=6,
+        cursor="hand2",
+        command=self.generar_arbol_grafico,
+    )
+    btn_generar.pack(side="right")
+
+    self.actualizar_comboboxes()
+
+  def seleccionar_foto(self):
+    archivo = filedialog.askopenfilename(
+        title="Seleccionar Fotografía",
+        filetypes=[
+            ("Imágenes", "*.png *.jpg *.jpeg *.gif"),
+            ("Todos los archivos", "*.*"),
+        ],
+    )
+    if archivo:
+      self.ruta_foto_actual = archivo
+      nombre_corto = os.path.basename(archivo)
+      self.lbl_ruta_foto.config(text=nombre_corto, foreground="#27ae60")
+
+  def actualizar_comboboxes(self):
+    if not self.familia:
+      self.combo_padre1["values"] = []
+      self.combo_padre2["values"] = []
+      self.combo_padre1.set("")
+      self.combo_padre2.set("")
+      self.combo_padre1.config(state="disabled")
+      self.combo_padre2.config(state="disabled")
+    else:
+      nombres = ["(Ninguno)"] + [
+          datos["nombre"] for datos in self.familia.values()
+      ]
+      self.combo_padre1["values"] = nombres
+      self.combo_padre2["values"] = nombres
+      self.combo_padre1.config(state="readonly")
+      self.combo_padre2.config(state="readonly")
+      self.combo_padre1.set("(Ninguno)")
+      self.combo_padre2.set("(Ninguno)")
+
+  def actualizar_lista_visual(self):
+    self.listbox_familia.delete(0, tk.END)
+    for id_p, datos in self.familia.items():
+      texto = f"{datos['nombre']} ({datos['sexo']})"
+      detalles = []
+      anos = []
+      if datos["nacimiento"]:
+        anos.append(f"Nac: {datos['nacimiento']}")
+      if datos["fallecimiento"]:
+        anos.append(f"Fall: {datos['fallecimiento']}")
+      if anos:
+        detalles.append(" - ".join(anos))
+      if datos["lugar"]:
+        detalles.append(f"Lugar: {datos['lugar']}")
+
+      if detalles:
+        texto += f" [{', '.join(detalles)}]"
+
+      if datos["padres"]:
+        nombres_padres = [self.familia[p]["nombre"] for p in datos["padres"]]
+        texto += f" ➔ Hijo/a de: {', '.join(nombres_padres)}"
+
+      self.listbox_familia.insert(tk.END, texto)
+
+  def limpiar_formulario(self):
+    self.txt_nombre.delete(0, tk.END)
+    self.txt_nacimiento.delete(0, tk.END)
+    self.txt_fallecimiento.delete(0, tk.END)
+    self.txt_lugar.delete(0, tk.END)
+    self.lbl_ruta_foto.config(
+        text="Ninguna foto seleccionada", foreground="#7f8c8d"
+    )
+    self.ruta_foto_actual = ""
+    self.combo_sexo.set("Hombre")
+    if self.familia:
+      self.combo_padre1.set("(Ninguno)")
+      self.combo_padre2.set("(Ninguno)")
+    self.id_en_edicion = None
+    self.btn_guardar_familiar.config(
+        text="➕ Añadir Familiar a la Lista", bg="#27ae60"
+    )
+
+  def guardar_o_actualizar_familiar(self):
+    nombre = self.txt_nombre.get().strip()
+    if not nombre:
+      messagebox.showwarning(
+          "Campo vacío", "Por favor, introduce al menos el nombre y apellidos."
+      )
+      return
+
+    sexo = self.combo_sexo.get()
+    nacimiento = self.txt_nacimiento.get().strip()
+    fallecimiento = self.txt_fallecimiento.get().strip()
+    lugar = self.txt_lugar.get().strip()
+    foto = self.ruta_foto_actual
+
+    padres_ids = []
+    if self.familia:
+      p1_nombre = self.combo_padre1.get()
+      p2_nombre = self.combo_padre2.get()
+      for pid, datos in self.familia.items():
+        if datos["nombre"] == p1_nombre or datos["nombre"] == p2_nombre:
+          if self.id_en_edicion is None or pid != self.id_en_edicion:
+            padres_ids.append(pid)
+      padres_ids = list(set(padres_ids))
+
+    if self.id_en_edicion:
+      id_persona = self.id_en_edicion
+      if not foto and "foto" in self.familia[id_persona]:
+        foto = self.familia[id_persona]["foto"]
+
+      self.familia[id_persona] = {
+          "nombre": nombre,
+          "sexo": sexo,
+          "nacimiento": nacimiento,
+          "fallecimiento": fallecimiento,
+          "lugar": lugar,
+          "foto": foto,
+          "padres": padres_ids,
+      }
+      messagebox.showinfo(
+          "Actualizado", "Familiar actualizado correctamente."
+      )
+    else:
+      id_persona = f"persona_{self.contador_id}"
+      self.contador_id += 1
+
+      self.familia[id_persona] = {
+          "nombre": nombre,
+          "sexo": sexo,
+          "nacimiento": nacimiento,
+          "fallecimiento": fallecimiento,
+          "lugar": lugar,
+          "foto": foto,
+          "padres": padres_ids,
+      }
+
+    self.actualizar_lista_visual()
+    self.actualizar_comboboxes()
+    self.limpiar_formulario()
+
+  def cargar_en_formulario(self):
+    seleccion = self.listbox_familia.curselection()
+    if not seleccion:
+      messagebox.showwarning(
+          "Selección vacía",
+          "Selecciona un familiar de la lista para cargar sus datos.",
+      )
+      return
+
+    indice = seleccion[0]
+    id_persona = list(self.familia.keys())[indice]
+    datos = self.familia[id_persona]
+
+    self.id_en_edicion = id_persona
+    self.txt_nombre.delete(0, tk.END)
+    self.txt_nombre.insert(0, datos["nombre"])
+
+    self.combo_sexo.set(datos["sexo"])
+
+    self.txt_nacimiento.delete(0, tk.END)
+    self.txt_nacimiento.insert(0, datos["nacimiento"])
+
+    self.txt_fallecimiento.delete(0, tk.END)
+    self.txt_fallecimiento.insert(0, datos["fallecimiento"])
+
+    self.txt_lugar.delete(0, tk.END)
+    self.txt_lugar.insert(0, datos["lugar"])
+
+    self.ruta_foto_actual = datos["foto"]
+    if datos["foto"]:
+      self.lbl_ruta_foto.config(
+          text=os.path.basename(datos["foto"]), foreground="#27ae60"
+      )
+    else:
+      self.lbl_ruta_foto.config(
+          text="Ninguna foto seleccionada", foreground="#7f8c8d"
+      )
+
+    if datos["padres"] and self.familia:
+      nombres_padres = [self.familia[p]["nombre"] for p in datos["padres"]]
+      if len(nombres_padres) > 0:
+        self.combo_padre1.set(nombres_padres[0])
+      if len(nombres_padres) > 1:
+        self.combo_padre2.set(nombres_padres[1])
+
+    self.btn_guardar_familiar.config(
+        text="💾 Actualizar Familiar Seleccionado", bg="#d35400"
+    )
+
+  def eliminar_familiar(self):
+    seleccion = self.listbox_familia.curselection()
+    if not seleccion:
+      messagebox.showwarning(
+          "Selección vacía", "Selecciona un familiar de la lista para eliminar."
+      )
+      return
+
+    indice = seleccion[0]
+    id_a_borrar = list(self.familia.keys())[indice]
+
+    dependientes = [
+        datos["nombre"]
+        for datos in self.familia.values()
+        if id_a_borrar in datos["padres"]
+    ]
+    if dependientes:
+      messagebox.showerror(
+          "No se puede eliminar",
+          f"No se puede borrar a esta persona porque figura como progenitor"
+          f" de: {', '.join(dependientes)}.",
+      )
+      return
+
+    del self.familia[id_a_borrar]
+    self.actualizar_lista_visual()
+    self.actualizar_comboboxes()
+    self.limpiar_formulario()
+    messagebox.showinfo(
+        "Eliminado", "El familiar ha sido eliminado correctamente."
+    )
+
+  def guardar_archivo(self):
+    if not self.familia:
+      messagebox.showwarning("Vacío", "No hay datos familiares para guardar.")
+      return
+
+    archivo = filedialog.asksaveasfilename(
+        defaultextension=".json",
+        filetypes=[("Archivo JSON", "*.json"), ("Todos los archivos", "*.*")],
+        title="Guardar Árbol Genealógico",
+    )
+    if archivo:
+      try:
+        datos_guardar = {
+            "contador_id": self.contador_id,
+            "familia": self.familia,
+        }
+        with open(archivo, "w", encoding="utf-8") as f:
+          json.dump(datos_guardar, f, ensure_ascii=False, indent=4)
+        messagebox.showinfo("Éxito", "¡Datos guardados correctamente!")
+      except Exception as e:
+        messagebox.showerror("Error", f"No se pudo guardar el archivo: {e}")
+
+  def cargar_archivo(self):
+    archivo = filedialog.askopenfilename(
+        filetypes=[("Archivo JSON", "*.json"), ("Todos los archivos", "*.*")],
+        title="Cargar Árbol Genealógico",
+    )
+    if archivo:
+      try:
+        with open(archivo, "r", encoding="utf-8") as f:
+          contenido = json.load(f)
+          self.contador_id = contenido.get("contador_id", 1)
+          self.familia = contenido.get("familia", {})
+
+        self.actualizar_lista_visual()
+        self.actualizar_comboboxes()
+        self.limpiar_formulario()
+        messagebox.showinfo("Éxito", "¡Datos cargados correctamente!")
+      except Exception as e:
+        messagebox.showerror("Error", f"No se pudo cargar el archivo: {e}")
+
+  def generar_arbol_grafico(self):
+    if not self.familia:
+      messagebox.showwarning(
+          "Árbol vacío", "Añade al menos un familiar antes de generar el árbol."
+      )
+      return
+
+    if graphviz is None:
+      messagebox.showerror(
+          "Error de Dependencia",
+          "La librería 'graphviz' no está instalada.\nEjecuta en tu terminal:"
+          " pip install graphviz",
+      )
+      return
+
+    try:
+      dot = graphviz.Digraph(comment="Árbol Genealógico", format="png")
+      dot.attr(rankdir="TB", size="12,12")
+
+      for id_persona, datos in self.familia.items():
+        color_fondo = "#e3f2fd" if datos["sexo"] == "Hombre" else "#fce4ec"
+        color_borde = "#90caf9" if datos["sexo"] == "Hombre" else "#f48fb1"
+
+        etiqueta = f"{datos['nombre']}\n"
+
+        anos = []
+        if datos["nacimiento"]:
+          anos.append(f"({datos['nacimiento']}")
+        else:
+          anos.append("(??")
+
+        if datos["fallecimiento"]:
+          anos.append(f" - {datos['fallecimiento']})")
+        else:
+          anos.append(")")
+        etiqueta += "".join(anos)
+
+        if datos["lugar"]:
+          etiqueta += f"\n📍 {datos['lugar']}"
+
+        kwargs = {
+            "shape": "box",
+            "style": "rounded,filled",
+            "fillcolor": color_fondo,
+            "color": color_borde,
+            "fontname": "Arial",
+            "fontsize": "11",
+        }
+
+        if datos["foto"] and os.path.exists(datos["foto"]):
+          kwargs["image"] = datos["foto"]
+          kwargs["labelloc"] = "b"
+
+        dot.node(id_persona, etiqueta, **kwargs)
+
+      for id_persona, datos in self.familia.items():
+        for padre_id in datos["padres"]:
+          dot.edge(padre_id, id_persona, color="#7f8c8d", penwidth="1.5")
+
+      # Guardar de forma segura en la carpeta de Documentos del usuario para evitar bloqueos de permisos
+      ruta_documentos = os.path.expanduser("~/Documents")
+      if not os.path.exists(ruta_documentos):
+        ruta_documentos = os.getcwd()
+
+      nombre_archivo = os.path.join(ruta_documentos, f"arbol_genealogico_{int(time.time())}")
+      
+      dot.render(nombre_archivo, view=True)
+      messagebox.showinfo(
+          "¡Éxito!",
+          "¡Árbol generado con éxito!\nSe ha guardado y abierto la imagen correctamente.",
+      )
+    except Exception as e:
+      messagebox.showerror(
+          "Error",
+          f"Ocurrió un error al generar la imagen.\nDetalles: {e}",
+      )
+
+
+if __name__ == "__main__":
+  root = tk.Tk()
+  app = ArbolGenealogicoApp(root)
+  root.mainloop()

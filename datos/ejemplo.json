@@ -1,0 +1,183 @@
+{
+  "version": "3.6",
+  "contador_id": 7,
+  "contador_fam_id": 3,
+  "familia": {
+    "persona_1": {
+      "nombre": "Juan",
+      "apellido1": "García",
+      "apellido2": "López",
+      "sexo": "Hombre",
+      "estado_civil": "Casado/a",
+      "nacimiento": "1950",
+      "fecha_nacimiento": "1950-03-15",
+      "fallecimiento": "",
+      "fecha_fallecimiento": "",
+      "lugar": "Madrid",
+      "lugar_fallecimiento": "",
+      "foto": "",
+      "padres": ["persona_5", "persona_6"],
+      "conyuges": ["persona_2"]
+    },
+    "persona_2": {
+      "nombre": "María",
+      "apellido1": "Fernández",
+      "apellido2": "Ruiz",
+      "sexo": "Mujer",
+      "estado_civil": "Casado/a",
+      "nacimiento": "1952",
+      "fecha_nacimiento": "1952-07-22",
+      "fallecimiento": "",
+      "fecha_fallecimiento": "",
+      "lugar": "Sevilla",
+      "lugar_fallecimiento": "",
+      "foto": "",
+      "padres": ["persona_7", "persona_8"],
+      "conyuges": ["persona_1"]
+    },
+    "persona_3": {
+      "nombre": "Carlos",
+      "apellido1": "García",
+      "apellido2": "Fernández",
+      "sexo": "Hombre",
+      "estado_civil": "Soltero/a",
+      "nacimiento": "1978",
+      "fecha_nacimiento": "1978-11-03",
+      "fallecimiento": "",
+      "fecha_fallecimiento": "",
+      "lugar": "Madrid",
+      "lugar_fallecimiento": "",
+      "foto": "",
+      "padres": ["persona_1", "persona_2"],
+      "conyuges": []
+    },
+    "persona_4": {
+      "nombre": "Laura",
+      "apellido1": "García",
+      "apellido2": "Fernández",
+      "sexo": "Mujer",
+      "estado_civil": "Casado/a",
+      "nacimiento": "1980",
+      "fecha_nacimiento": "1980-05-18",
+      "fallecimiento": "",
+      "fecha_fallecimiento": "",
+      "lugar": "Madrid",
+      "lugar_fallecimiento": "",
+      "foto": "",
+      "padres": ["persona_1", "persona_2"],
+      "conyuges": ["persona_9"]
+    },
+    "persona_5": {
+      "nombre": "Antonio",
+      "apellido1": "García",
+      "apellido2": "Martín",
+      "sexo": "Hombre",
+      "estado_civil": "Viudo/a",
+      "nacimiento": "1920",
+      "fecha_nacimiento": "1920-01-10",
+      "fallecimiento": "1995",
+      "fecha_fallecimiento": "1995-06-12",
+      "lugar": "Toledo",
+      "lugar_fallecimiento": "Madrid",
+      "foto": "",
+      "padres": [],
+      "conyuges": ["persona_6"]
+    },
+    "persona_6": {
+      "nombre": "Carmen",
+      "apellido1": "López",
+      "apellido2": "Sánchez",
+      "sexo": "Mujer",
+      "estado_civil": "Viudo/a",
+      "nacimiento": "1922",
+      "fecha_nacimiento": "1922-09-25",
+      "fallecimiento": "2005",
+      "fecha_fallecimiento": "2005-03-08",
+      "lugar": "Toledo",
+      "lugar_fallecimiento": "Madrid",
+      "foto": "",
+      "padres": [],
+      "conyuges": ["persona_5"]
+    },
+    "persona_7": {
+      "nombre": "José",
+      "apellido1": "Fernández",
+      "apellido2": "Gómez",
+      "sexo": "Hombre",
+      "estado_civil": "Fallecido",
+      "nacimiento": "1925",
+      "fecha_nacimiento": "1925-04-30",
+      "fallecimiento": "1998",
+      "fecha_fallecimiento": "1998-12-01",
+      "lugar": "Sevilla",
+      "lugar_fallecimiento": "Sevilla",
+      "foto": "",
+      "padres": [],
+      "conyuges": ["persona_8"]
+    },
+    "persona_8": {
+      "nombre": "Ana",
+      "apellido1": "Ruiz",
+      "apellido2": "Moreno",
+      "sexo": "Mujer",
+      "estado_civil": "Viudo/a",
+      "nacimiento": "1928",
+      "fecha_nacimiento": "1928-11-14",
+      "fallecimiento": "2010",
+      "fecha_fallecimiento": "2010-08-20",
+      "lugar": "Sevilla",
+      "lugar_fallecimiento": "Sevilla",
+      "foto": "",
+      "padres": [],
+      "conyuges": ["persona_7"]
+    },
+    "persona_9": {
+      "nombre": "Pedro",
+      "apellido1": "Martínez",
+      "apellido2": "Jiménez",
+      "sexo": "Hombre",
+      "estado_civil": "Casado/a",
+      "nacimiento": "1977",
+      "fecha_nacimiento": "1977-02-28",
+      "fallecimiento": "",
+      "fecha_fallecimiento": "",
+      "lugar": "Barcelona",
+      "lugar_fallecimiento": "",
+      "foto": "",
+      "padres": [],
+      "conyuges": ["persona_4"]
+    }
+  },
+  "familias_conyugales": {
+    "fam_1": {
+      "padres": ["persona_1", "persona_2"],
+      "hijos": ["persona_3", "persona_4"]
+    },
+    "fam_2": {
+      "padres": ["persona_5", "persona_6"],
+      "hijos": ["persona_1"]
+    },
+    "fam_3": {
+      "padres": ["persona_7", "persona_8"],
+      "hijos": ["persona_2"]
+    }
+  },
+  "matrimonios": {
+    "persona_1|persona_2": {
+      "inicio": "1975",
+      "fecha_inicio": "1975-06-20",
+      "lugar": "Iglesia de San Pedro, Madrid",
+      "fin_tipo": "",
+      "fin": "",
+      "fecha_fin": ""
+    },
+    "persona_4|persona_9": {
+      "inicio": "2005",
+      "fecha_inicio": "2005-09-10",
+      "lugar": "Ayuntamiento de Madrid",
+      "fin_tipo": "",
+      "fin": "",
+      "fecha_fin": ""
+    }
+  }
+}
